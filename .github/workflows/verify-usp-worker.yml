@@ -1,3 +1,4 @@
+# End-to-end verification workflow (independent of the Japan deployment)
 name: Verify USP Worker and subscriptions
 on:
   push:
