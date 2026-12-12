@@ -4,7 +4,11 @@ import base64, csv, io, json, os, re, subprocess, tempfile, time, urllib.request
 from datetime import datetime, timezone
 
 API = "https://www.vpngate.net/api/iphone/"
-DANGEROUS = set("""script-security up down route-up route-pre-down ipchange learn-address plugin management client-connect client-disconnect auth-user-pass-verify tls-verify log log-append status writepid daemon user group chroot cd config ifconfig-up ifconfig-down route route-gateway redirect-gateway dhcp-option register-dns block-outside-windows block-outside-dns service setenv setenv-safe auth-user-pass askpass ca cert key pkcs12 secret tls-auth tls-crypt crl-verify extra-certs dh""".split())
+# Only execution, filesystem, management and route-changing directives are stripped.
+# TLS material (including inline tls-auth/tls-crypt) is preserved because VPN Gate
+# profiles may require it for a valid handshake.
+DANGEROUS = set("""script-security up down route-up route-pre-down ipchange learn-address plugin management client-connect client-disconnect auth-user-pass-verify tls-verify log log-append status writepid daemon user group chroot cd config ifconfig-up ifconfig-down route route-gateway redirect-gateway dhcp-option register-dns block-outside-windows block-outside-dns service setenv setenv-safe auth-user-pass askpass ca cert key pkcs12 secret extra-certs crl-verify dh""".split())
+INLINE_BLOCKS = {"ca", "cert", "key", "tls-auth", "tls-crypt", "extra-certs"}
 
 def fetch_rows():
     req=urllib.request.Request(API, headers={"User-Agent":"Mozilla/5.0 US-VPN-assessment"})
@@ -38,7 +42,7 @@ def sanitize(cfg):
             continue
         if s.startswith("<") and not s.startswith("</"):
             tag=s[1:].split(">",1)[0].lower()
-            if tag not in ("ca","cert","key"): block=True; continue
+            if tag not in INLINE_BLOCKS: block=True; continue
             block=True; out.append(line); continue
         if not s or s.startswith(("#",";")): out.append(line); continue
         directive=s.split(None,1)[0].lstrip("-").lower()
