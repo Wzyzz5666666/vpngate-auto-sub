@@ -1,0 +1,19 @@
+name: Clean up superseded US VPN assessment runs
+on:
+  push:
+    paths:
+      - '.github/workflows/cleanup-us-assessment-runs.yml'
+permissions:
+  actions: write
+jobs:
+  cancel-obsolete:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Cancel superseded assessment runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          for run_id in 49021060379 49021730010 49021746056; do
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/cancel"
+          done
