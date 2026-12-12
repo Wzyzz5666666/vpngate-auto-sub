@@ -62,7 +62,7 @@ jobs:
       - name: Build US-only TCP candidate pool
         run: |
           set -euo pipefail
-          if ! python scripts/build_clash.py --csv "${RUNNER_TEMP}/us-vpngate.csv" --country US --tcp-only --top-n 8 --min-main 3 \
+          if ! python scripts/build_clash.py --csv "${RUNNER_TEMP}/us-vpngate.csv" --allowlist "${RUNNER_TEMP}/us-qualified-ips.json" --country US --tcp-only --top-n 8 --min-main 3 \
             --out "${RUNNER_TEMP}/us-direct.yaml" >"${RUNNER_TEMP}/summary.json" 2>"${RUNNER_TEMP}/build.log"; then
             echo "US node-list build failed; existing USP subscriptions were not changed."
             cat "${RUNNER_TEMP}/build.log"
