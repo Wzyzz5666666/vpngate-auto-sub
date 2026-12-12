@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """US VPN Gate tunnel assessment. Treats public OVPN profiles as hostile input."""
-import base64, csv, io, json, os, re, subprocess, tempfile, time, urllib.request, urllib.error
+import base64, csv, io, json, os, re, subprocess, tempfile, time, urllib.request, urllib.error, select
 from datetime import datetime, timezone
 
 API = "https://www.vpngate.net/api/iphone/"
@@ -60,11 +60,14 @@ def assess(row, cfg, idx):
         with open(conf,"w") as f: f.write(sanitize(cfg))
         with open(auth,"w") as f: f.write("vpn\nvpn\n")
         os.chmod(conf,0o600); os.chmod(auth,0o600)
-        proc=subprocess.Popen(["sudo","openvpn","--config",conf,"--auth-user-pass",auth,"--auth-retry","nointeract","--route-nopull","--script-security","0","--dev","tun", "--verb","3"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+        proc=subprocess.Popen(["sudo","openvpn","--config",conf,"--auth-user-pass",auth,"--auth-retry","nointeract","--route-nopull","--script-security","0","--dev","tun0", "--verb","3"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,bufsize=1)
         lines=[]
         try:
             deadline=time.monotonic()+65
             while time.monotonic()<deadline and proc.poll() is None:
+                ready,_,_=select.select([proc.stdout],[],[],1.0)
+                if not ready:
+                    continue
                 line=proc.stdout.readline()
                 if line:
                     lines.append(line[-500:])
