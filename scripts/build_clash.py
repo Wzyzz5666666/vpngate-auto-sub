@@ -44,15 +44,15 @@ import urllib.request, urllib.error, urllib.parse
 # Mirror endpoints collected from the user's VPN Gate Daily Mirror emails.
 # They expose the same public node-list API; official HTTPS remains the final fallback.
 API_URLS = (
-    "http://133.218.25.217:40788/api/iphone/",   # JP mirror, 2026-07-29
-    "http://60.97.32.246:43741/api/iphone/",    # JP mirror, 2026-07-28
-    "http://222.9.110.204:61743/api/iphone/",   # JP mirror, 2026-07-28
-    "http://219.211.204.123:8841/api/iphone/",  # JP mirror, 2026-07-27
-    "http://170.205.30.86:36125/api/iphone/",   # US mirror, 2026-06-25
-    "http://23.243.156.176:6992/api/iphone/",   # US mirror, 2026-05-02
-    "http://135.26.163.4:47047/api/iphone/",    # US mirror, 2026-02-23
-    "http://23.137.255.72:29487/api/iphone/",   # US mirror, 2026-01-22
-    "https://www.vpngate.net/api/iphone/",
+    "https://www.vpngate.net/api/iphone/",       # Official VPN Gate main site (primary)
+    "http://133.218.25.217:40788/api/iphone/",   # JP mirror, fallback
+    "http://60.97.32.246:43741/api/iphone/",    # JP mirror, fallback
+    "http://222.9.110.204:61743/api/iphone/",   # JP mirror, fallback
+    "http://219.211.204.123:8841/api/iphone/",  # JP mirror, fallback
+    "http://170.205.30.86:36125/api/iphone/",   # US mirror, fallback
+    "http://23.243.156.176:6992/api/iphone/",   # US mirror, fallback
+    "http://135.26.163.4:47047/api/iphone/",    # US mirror, fallback
+    "http://23.137.255.72:29487/api/iphone/",   # US mirror, fallback
 )
 FETCH_TIMEOUT = 30          # seconds per attempt, for the online CSV fetch
 CAND_EXTRA = 6              # candidate net = TOP_N + CAND_EXTRA, so demotion has material to work with
