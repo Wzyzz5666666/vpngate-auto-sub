@@ -10,7 +10,7 @@ permissions:
   contents: read
   actions: write
 concurrency:
-  group: us-vpngate-24h-assessment
+  group: us-vpngate-24h-assessment-v2
   cancel-in-progress: false
 jobs:
   segment-1:
