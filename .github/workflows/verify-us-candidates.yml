@@ -1,0 +1,26 @@
+name: Verify US VPN candidate sources
+on:
+  push:
+    paths:
+      - '.github/workflows/verify-us-candidates.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Count current and recent historical US TCP candidates
+        run: |
+          python - <<'PY'
+          import runpy
+          ns = runpy.run_path("scripts/assess_us_vpngate.py")
+          rows = ns["fetch_rows"]()
+          print("UNIQUE_US_TCP_CANDIDATES=" + str(len(rows)))
+          for _, row, _ in rows[:10]:
+              print("candidate=" + str(row.get("HostName", "unknown")))
+          if not rows:
+              raise SystemExit("No US TCP candidates found")
+          PY
