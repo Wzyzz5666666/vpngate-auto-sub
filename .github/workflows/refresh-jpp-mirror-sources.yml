@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/refresh-jpp-mirror-sources.yml'
       - 'scripts/build_clash.py'
+      - 'scripts/fetch_vpngate_html_qualified_ips.py'
       - 'scripts/build_worker_subscriptions.py'
   workflow_dispatch:
 
@@ -30,7 +31,7 @@ jobs:
           python-version: "3.x"
 
       - name: Install YAML parser
-        run: python -m pip install --disable-pip-version-check PyYAML
+        run: python -m pip install --disable-pip-version-check PyYAML beautifulsoup4
 
       - name: Read private Worker UUID from JPP KV
         env:
@@ -45,6 +46,11 @@ jobs:
             "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/storage/kv/namespaces/${CF_KV_NAMESPACE_ID}/values/front_uuid" \
             -o "${RUNNER_TEMP}/front_uuid"
           test -s "${RUNNER_TEMP}/front_uuid"
+
+      - name: Fetch live official HTML table and require all four VPN services
+        run: |
+          set -euo pipefail
+          python scripts/fetch_vpngate_html_qualified_ips.py --country JP --out "${RUNNER_TEMP}/jp-qualified-ips.json"
 
       - name: Build Japan-only TCP node pool ranked by VPN Gate metrics
         run: |
