@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch the VPN Gate CSV from known daily mirror sites, falling back to the official API.
+"""Fetch VPN Gate CSV from the official main site first, then daily mirror fallbacks.
 
 Mirror URLs were taken from the user's VPN Gate Daily Mirror emails. The mirrors
 serve the same public node-list API under /api/iphone/. Every response is treated
@@ -23,8 +23,7 @@ MIRROR_BASES = [
     "http://23.243.156.176:6992/",   # US mirror, 2026-05-02
     "http://135.26.163.4:47047/",    # US mirror, 2026-02-23
     "http://23.137.255.72:29487/",   # US mirror, 2026-01-22
-    "https://www.vpngate.net/",
-]
+ ]
 
 def valid_csv(raw):
     raw = raw.lstrip("\ufeff")
@@ -59,7 +58,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
-    urls = [base.rstrip("/") + "/api/iphone/" for base in MIRROR_BASES]
+    urls = [base.rstrip("/") + "/api/iphone/" for base in SOURCES]
     for url in urls:
         try:
             raw = fetch(url)
