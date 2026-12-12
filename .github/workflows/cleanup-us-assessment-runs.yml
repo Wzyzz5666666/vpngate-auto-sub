@@ -17,3 +17,5 @@ jobs:
           for run_id in 49021060379 49021730010 49021746056; do
             gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/cancel"
           done
+
+# Run the cleanup once to release the corrected 24-hour job.
