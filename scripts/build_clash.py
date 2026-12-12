@@ -401,24 +401,19 @@ def build_country_pool(raw, country, top_n, min_main, tcp_only):
     verdicts, check_degraded, check_elapsed = ip_check([r["IP"] for (_, _, _, r) in rows])
 
     def _tier(item):
-        """0 clean (proxy&hosting false) -> 1 proxy-only (demoted, stays in main pool)
-        -> 2 unknown (check degraded) -> 3 hosting=true (hard flag, spare tier)."""
+        """0 no reputation flags -> 1 proxy/hosting flag -> 2 unknown.
+        All tiers remain eligible for the main pool; reputation is advisory only."""
         v = verdicts.get(item[3]["IP"])
         if v is None:
             return 2
-        if v["hosting"]:
-            return 3
-        return 1 if v["proxy"] else 0
+        return 1 if (v["proxy"] or v["hosting"]) else 0
 
-    # Main pool: clean first, then proxy-only, then unknown -- each tier by Score.
-    # Hosting-flagged nodes are spares, only topping the pool up to MIN_MAIN.
+    # Practical-use policy: reputation labels only affect ordering, never admission.
+    # Any node with a usable TCP OpenVPN profile can enter the main pool.
     ordered = sorted(rows, key=lambda x: (_tier(x), -x[0]))
-    main_pool = [x for x in ordered if _tier(x) < 3][:top_n]
+    main_pool = ordered[:top_n]
     spares = []
-    if len(main_pool) < min_main:
-        flagged_sorted = sorted((x for x in rows if _tier(x) == 3), key=lambda x: -x[0])
-        spares = flagged_sorted[: min_main - len(main_pool)]
-    rows = main_pool + spares
+    rows = main_pool
     spare_ips = {r["IP"] for (_, _, _, r) in spares}
 
     proxies = []
