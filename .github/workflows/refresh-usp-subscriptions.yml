@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/refresh-usp-subscriptions.yml'
+      - 'scripts/fetch_vpngate_mirror_csv.py'
   workflow_dispatch:
   schedule:
     - cron: "37 */3 * * *"
@@ -45,10 +46,15 @@ jobs:
             -o "${RUNNER_TEMP}/front_uuid"
           test -s "${RUNNER_TEMP}/front_uuid"
 
+      - name: Fetch live VPN Gate node table from daily mirrors
+        run: |
+          set -euo pipefail
+          python scripts/fetch_vpngate_mirror_csv.py --out "${RUNNER_TEMP}/us-vpngate.csv"
+
       - name: Build US-only TCP candidate pool
         run: |
           set -euo pipefail
-          if ! python scripts/build_clash.py --country US --tcp-only --top-n 8 --min-main 3 \
+          if ! python scripts/build_clash.py --csv "${RUNNER_TEMP}/us-vpngate.csv" --country US --tcp-only --top-n 8 --min-main 3 \
             --out "${RUNNER_TEMP}/us-direct.yaml" >"${RUNNER_TEMP}/summary.json" 2>"${RUNNER_TEMP}/build.log"; then
             echo "US node-list build failed; existing USP subscriptions were not changed."
             cat "${RUNNER_TEMP}/build.log"
