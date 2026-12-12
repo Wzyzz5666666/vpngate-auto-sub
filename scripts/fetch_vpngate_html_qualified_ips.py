@@ -10,7 +10,7 @@ import argparse, json, re, sys, urllib.request
 from bs4 import BeautifulSoup
 
 URL = "https://www.vpngate.net/cn/"
-IP_RE = re.compile(r"(?<![0-9])(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?![0-9])")
+IP_RE = re.compile(r"(?<![0-9])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9])")
 COUNTRY_NAMES = {"JP": ("Japan", "日本"), "US": ("United States", "美国")}
 
 def main():
