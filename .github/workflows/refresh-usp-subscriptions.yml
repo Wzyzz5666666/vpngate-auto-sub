@@ -1,6 +1,9 @@
 name: Refresh USP subscriptions
 
 on:
+  push:
+    paths:
+      - '.github/workflows/refresh-usp-subscriptions.yml'
   workflow_dispatch:
   schedule:
     - cron: "37 */3 * * *"
