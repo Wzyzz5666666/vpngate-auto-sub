@@ -41,7 +41,19 @@ import urllib.request, urllib.error, urllib.parse
 # attack vector, not a data-quality issue. If your egress cannot reach
 # the HTTPS endpoint, the fetch fails loudly and the previous config
 # stays in place.
-API_URLS = ("https://www.vpngate.net/api/iphone/",)
+# Mirror endpoints collected from the user's VPN Gate Daily Mirror emails.
+# They expose the same public node-list API; official HTTPS remains the final fallback.
+API_URLS = (
+    "http://133.218.25.217:40788/api/iphone/",   # JP mirror, 2026-07-29
+    "http://60.97.32.246:43741/api/iphone/",    # JP mirror, 2026-07-28
+    "http://222.9.110.204:61743/api/iphone/",   # JP mirror, 2026-07-28
+    "http://219.211.204.123:8841/api/iphone/",  # JP mirror, 2026-07-27
+    "http://170.205.30.86:36125/api/iphone/",   # US mirror, 2026-06-25
+    "http://23.243.156.176:6992/api/iphone/",   # US mirror, 2026-05-02
+    "http://135.26.163.4:47047/api/iphone/",    # US mirror, 2026-02-23
+    "http://23.137.255.72:29487/api/iphone/",   # US mirror, 2026-01-22
+    "https://www.vpngate.net/api/iphone/",
+)
 FETCH_TIMEOUT = 30          # seconds per attempt, for the online CSV fetch
 CAND_EXTRA = 6              # candidate net = TOP_N + CAND_EXTRA, so demotion has material to work with
 BATCH_MAX = 100             # ip-api /batch hard limit per request
@@ -64,10 +76,18 @@ def fetch_csv_text(csv_path):
             return f.read().decode("utf-8", errors="replace")
     last_err = None
     for url in API_URLS:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        req = urllib.request.Request(
+            url, headers={"User-Agent": "vpngate-mirror-refresh/1.0",
+                          "Accept": "text/csv,text/plain,*/*"})
         try:
             with urllib.request.urlopen(req, timeout=FETCH_TIMEOUT) as resp:
-                return resp.read().decode("utf-8", errors="replace")
+                raw = resp.read(15 * 1024 * 1024 + 1).decode("utf-8", errors="replace")
+            # Mirror hosts can return an HTML landing page with HTTP 200.
+            # Accept only a real VPN Gate CSV, then let the normal parser and
+            # OpenVPN profile sanitizer handle the untrusted node records.
+            if len(raw) > 15 * 1024 * 1024 or "CountryShort" not in raw or "OpenVPN_ConfigData_Base64" not in raw:
+                raise ValueError("response is not a VPN Gate node CSV")
+            return raw
         except Exception as e:
             last_err = e
             print("WARN: fetch from %s failed (%s)" % (url, e), file=sys.stderr)
