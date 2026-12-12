@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """US VPN Gate tunnel assessment. Treats public OVPN profiles as hostile input."""
-import base64, csv, io, json, os, re, subprocess, tempfile, time, urllib.request, urllib.error, select
+import base64, csv, io, json, os, re, subprocess, tempfile, time, urllib.request, urllib.error, select, ipaddress
 from datetime import datetime, timezone
 
 API = "https://www.vpngate.net/api/iphone/"
@@ -14,22 +14,47 @@ def fetch_rows():
     req=urllib.request.Request(API, headers={"User-Agent":"Mozilla/5.0 US-VPN-assessment"})
     with urllib.request.urlopen(req, timeout=30) as r: raw=r.read().decode("utf-8","replace")
     lines=[x[1:] if x.startswith("#") else x for x in raw.splitlines() if x and not x.startswith("*")]
-    rows=[]
-    for row in csv.DictReader(io.StringIO("\n".join(lines))):
-        if row.get("CountryShort")!="US": continue
+    parsed=list(csv.DictReader(io.StringIO("\n".join(lines))))
+    template=None; current=[]
+    for row in parsed:
         try:
-            if int(row.get("Speed","0"))<=0 or int(row.get("Score","0"))<=0: continue
             cfg=base64.b64decode(row["OpenVPN_ConfigData_Base64"], validate=True).decode("utf-8","replace")
+            if template is None:
+                template=re.sub(r"(?mi)^\s*(remote|proto)\s+.*$", "", cfg).strip()+"\n"
+            if row.get("CountryShort")!="US": continue
+            if int(row.get("Speed","0"))<=0 or int(row.get("Score","0"))<=0: continue
             remote=re.search(r"^remote\s+(\S+)\s+(\d+)",cfg,re.M)
             proto=re.search(r"^proto\s+(\w+)",cfg,re.M)
-            if not remote or (proto and proto.group(1).lower()=="udp"): continue
-            rows.append((int(row["Score"]),row,cfg))
+            if not remote or (proto and proto.group(1).lower().startswith("udp")): continue
+            current.append((int(row["Score"]),row,cfg))
         except Exception: continue
-    rows.sort(key=lambda x:-x[0])
-    seen=set(); out=[]
-    for x in rows:
-        ip=x[1].get("IP")
-        if ip and ip not in seen: seen.add(ip); out.append(x)
+    historical=[]
+    if template:
+        url="https://raw.githubusercontent.com/onlyactions/vpngate-monitor/main/data/known_servers.json"
+        try:
+            rq=urllib.request.Request(url,headers={"User-Agent":"Mozilla/5.0 US-VPN-assessment"})
+            with urllib.request.urlopen(rq,timeout=30) as r: registry=json.loads(r.read().decode("utf-8","replace"))
+            cutoff=time.time()-30*86400
+            for item in registry.values():
+                try:
+                    if item.get("CountryShort")!="US" or item.get("proto") not in ("tcp","tcp-client"): continue
+                    ip=str(item.get("IP","")); ipaddress.ip_address(ip)
+                    port=int(item.get("port",0))
+                    seen=datetime.fromisoformat(item.get("last_seen","").replace("Z","+00:00")).timestamp()
+                    if not 1<=port<=65535 or seen<cutoff: continue
+                    row=dict(item); row["IP"]=ip; row["HostName"]=str(item.get("HostName","historic-us"))
+                    row["Score"]=str(int(item.get("Score",0))); row["Speed"]=str(int(item.get("Speed",0)))
+                    cfg="proto tcp-client\nremote %s %d\n"%(ip,port)+template
+                    historical.append((int(row["Score"]),row,cfg))
+                except Exception: continue
+        except Exception as ex:
+            print(json.dumps({"event":"historical_source_unavailable","reason":type(ex).__name__}),flush=True)
+    merged={}
+    for item in current+historical:
+        ip=item[1].get("IP")
+        if ip and (ip not in merged or item[0]>merged[ip][0]): merged[ip]=item
+    out=sorted(merged.values(),key=lambda x:-x[0])
+    print(json.dumps({"event":"candidate_sources","current_vpngate_us_tcp":len(current),"historical_monitor_us_tcp":len(historical),"unique_candidates":len(out)}),flush=True)
     return out
 
 def sanitize(cfg):
