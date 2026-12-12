@@ -53,3 +53,5 @@ jobs:
                   raise SystemExit(f"{filename}: subscription response failed validation")
               print(f"{filename}: HTTP 200, {len(body)} bytes, expected config marker present")
           PY
+
+# BIC exception applied only to usp.umie.net; verify the endpoint again.
