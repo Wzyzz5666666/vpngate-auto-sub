@@ -46,7 +46,7 @@ jobs:
             -o "${RUNNER_TEMP}/front_uuid"
           test -s "${RUNNER_TEMP}/front_uuid"
 
-      - name: Build Japan-only TCP node pool from mirror-aware sources
+      - name: Build Japan-only TCP node pool ranked by VPN Gate metrics
         run: |
           set -euo pipefail
           if ! python scripts/build_clash.py --country JP --tcp-only --top-n 8 --min-main 3 \
