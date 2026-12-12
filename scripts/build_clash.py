@@ -440,6 +440,8 @@ def build_country_pool(raw, country, top_n, min_main, tcp_only):
         names.append(name)
         v = verdicts.get(r["IP"])
         report.append({"name": name, "host": r["HostName"], "ip": r["IP"], "score": score,
+                       "uptime_seconds": int(_metric(r, "Uptime")),
+                       "ping_ms": _metric(r, "Ping", None),
                        "speed_mbps": round(speed / 1e6), "sessions": sess,
                        "tier": "spare" if is_spare else "main",
                        "ip_flagged": (v["flagged"] if v else None),
@@ -690,6 +692,7 @@ rules:
                  "total": len(all_names), "min_main": args.min_main,
                  "top_n": args.top_n,
                  "per_country": {c: len(per_country[c]) for c in countries}},
+        "nodes": all_report,
     }
     print(json.dumps(summary, ensure_ascii=False))
     return 0
