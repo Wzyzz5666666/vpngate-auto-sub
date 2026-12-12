@@ -55,7 +55,7 @@ jobs:
       - name: Build Japan-only TCP node pool ranked by VPN Gate metrics
         run: |
           set -euo pipefail
-          if ! python scripts/build_clash.py --country JP --tcp-only --top-n 8 --min-main 3 \
+          if ! python scripts/build_clash.py --allowlist "${RUNNER_TEMP}/jp-qualified-ips.json" --country JP --tcp-only --top-n 8 --min-main 3 \
             --out "${RUNNER_TEMP}/jp-direct.yaml" >"${RUNNER_TEMP}/summary.json" 2>"${RUNNER_TEMP}/build.log"; then
             echo "Japan node-list build failed; existing JPP subscriptions were not changed."
             cat "${RUNNER_TEMP}/build.log"
