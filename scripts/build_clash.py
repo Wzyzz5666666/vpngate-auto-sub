@@ -4,11 +4,10 @@
 url-test auto-switch groups. Default JP+KR dual pool (v0.4.0); --country takes a
 comma list (JP,KR main; RU,TH thin spare pools).
 
-Pipeline: fetch CSV (online from the VPN Gate API, or a local snapshot via --csv)
--> filter by --country -> Score pre-rank (wider candidate net) -> fast IP reputation
-check -> main pool ranks clean first, then proxy-only nodes (demoted, not excluded);
-hosting=true (datacenter range) is the ONLY hard flag: those are spares used ONLY to
-top the pool up to --min-main -> generate YAML. (Soft rule set by user 2026-12-09:
+Pipeline: fetch CSV -> filter by country/protocol -> rank by VPN Gate Score first,
+then uptime, speed and ping -> take the best usable OpenVPN profiles -> generate YAML.
+IP reputation is diagnostic metadata only; proxy/hosting labels never change ranking
+or eligibility. No hostname quota and no artificial public-vpn cap. (Soft rule set by user 2026-12-09:
 ip-api "proxy" fires on nearly every public VPN exit, so it must not exclude.)
 
 IP check (added 2026-12-09): single source = ip-api.com /batch (proxy/hosting flags),
@@ -55,7 +54,7 @@ API_URLS = (
     "http://23.137.255.72:29487/api/iphone/",   # US mirror, fallback
 )
 FETCH_TIMEOUT = 30          # seconds per attempt, for the online CSV fetch
-CAND_EXTRA = 6              # candidate net = TOP_N + CAND_EXTRA, so demotion has material to work with
+IP_CHECK_SAMPLE = 50        # reputation is informational only; inspect a bounded top sample
 BATCH_MAX = 100             # ip-api /batch hard limit per request
 CACHE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ip_check_cache.json")
 CACHE_TTL = 6 * 3600
@@ -96,6 +95,22 @@ def fetch_csv_text(csv_path):
     sys.exit(1)
 
 
+def _metric(row, key, default=0.0):
+    try:
+        value = float(row.get(key, default))
+        return value if value >= 0 else default
+    except (TypeError, ValueError):
+        return default
+
+
+def node_rank_key(item):
+    """Higher VPN Gate Score first; then uptime/speed, then lower ping."""
+    score, speed, _sessions, row = item
+    uptime = _metric(row, "Uptime")
+    ping = _metric(row, "Ping", float("inf"))
+    return (-score, -uptime, -speed, ping)
+
+
 def parse_rows(raw, country):
     lines = [l for l in raw.splitlines() if l and not l.startswith("*")]
     lines = [l[1:] if l.startswith("#") else l for l in lines]
@@ -109,7 +124,7 @@ def parse_rows(raw, country):
         except Exception:
             continue
         rows.append((score, speed, sess, r))
-    rows.sort(key=lambda x: -x[0])
+    rows.sort(key=node_rank_key)
     # The same physical server sometimes appears as several rows (same IP,
     # different ports/hostnames). Keep only the highest-Score row per IP so one
     # box cannot eat several pool slots (and one IP is reputation-checked once).
@@ -376,16 +391,10 @@ def safe_token(s):
 def build_country_pool(raw, country, top_n, min_main, tcp_only):
     """One country's pool: (proxy_blocks, names, report, verdicts, degraded, elapsed)."""
     rows = parse_rows(raw, country)
-    pub = [x for x in rows if x[3]["HostName"].startswith("public-vpn")]
-    oth = [x for x in rows if not x[3]["HostName"].startswith("public-vpn")]
-    # Wider candidate net than the final pool, keeping the public-vpn preference:
-    # up to 6 public, and whatever public is short of that quota is backfilled
-    # from the others, up to TOP_N+CAND_EXTRA total. (Countries with few or no
-    # public-vpn nodes used to silently lose up to 6 candidate slots here.)
-    cand_n = top_n + CAND_EXTRA
-    picked_pub = pub[:min(6, cand_n)]
-    rows = picked_pub + oth[:cand_n - len(picked_pub)]
-    rows.sort(key=lambda x: -x[0])
+    # Keep the complete country candidate set. In particular, do not cap
+    # public-vpn hostnames: several high-quality VPN Gate servers share that
+    # naming pattern and must compete on their published metrics.
+
 
     if tcp_only:
         kept = []
@@ -398,20 +407,15 @@ def build_country_pool(raw, country, top_n, min_main, tcp_only):
             kept.append(item)
         rows = kept
 
-    verdicts, check_degraded, check_elapsed = ip_check([r["IP"] for (_, _, _, r) in rows])
+    # Reputation lookup is informational only and bounded to the highest-ranked
+    # sample. It never changes admission or order, even when proxy/hosting=true.
+    check_rows = rows[:min(IP_CHECK_SAMPLE, len(rows))]
+    verdicts, check_degraded, check_elapsed = ip_check(
+        [r["IP"] for (_, _, _, r) in check_rows])
 
-    def _tier(item):
-        """0 no reputation flags -> 1 proxy/hosting flag -> 2 unknown.
-        All tiers remain eligible for the main pool; reputation is advisory only."""
-        v = verdicts.get(item[3]["IP"])
-        if v is None:
-            return 2
-        return 1 if (v["proxy"] or v["hosting"]) else 0
-
-    # Practical-use policy: reputation labels only affect ordering, never admission.
-    # Any node with a usable TCP OpenVPN profile can enter the main pool.
-    ordered = sorted(rows, key=lambda x: (_tier(x), -x[0]))
-    main_pool = ordered[:top_n]
+    # VPN Gate's own Score is the primary signal. Uptime, throughput and ping
+    # break ties in that order; IP reputation is deliberately not a sort key.
+    main_pool = rows[:top_n]
     spares = []
     rows = main_pool
     spare_ips = {r["IP"] for (_, _, _, r) in spares}
