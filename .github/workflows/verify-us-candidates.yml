@@ -24,3 +24,5 @@ jobs:
           if not rows:
               raise SystemExit("No US TCP candidates found")
           PY
+
+# Trigger the first source validation run.
