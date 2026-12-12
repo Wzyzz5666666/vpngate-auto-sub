@@ -53,7 +53,7 @@ def main():
         with open(tmp, "w", encoding="utf-8") as f:
             yaml.safe_dump(config, f, allow_unicode=True, sort_keys=False, width=120)
         os.replace(tmp, path)
-    print("Built direct and Worker-fronted subscriptions; Japan TCP nodes:", len(openvpn_nodes))
+    print("Built direct and Worker-fronted subscriptions; OpenVPN TCP nodes:", len(openvpn_nodes))
 
 
 if __name__ == "__main__":
