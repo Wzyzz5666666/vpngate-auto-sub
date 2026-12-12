@@ -1,0 +1,45 @@
+name: US VPN Gate 24-hour assessment
+on:
+  push:
+    paths:
+      - '.github/workflows/assess-us-vpngate-24h.yml'
+      - '.github/workflows/us-assessment-segment.yml'
+      - 'scripts/assess_us_vpngate.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: us-vpngate-24h-assessment
+  cancel-in-progress: false
+jobs:
+  segment-1:
+    uses: ./.github/workflows/us-assessment-segment.yml
+    with:
+      segment: "01"
+      minutes: 350
+  segment-2:
+    needs: segment-1
+    uses: ./.github/workflows/us-assessment-segment.yml
+    with:
+      segment: "02"
+      minutes: 350
+  segment-3:
+    needs: segment-2
+    uses: ./.github/workflows/us-assessment-segment.yml
+    with:
+      segment: "03"
+      minutes: 350
+  segment-4:
+    needs: segment-3
+    uses: ./.github/workflows/us-assessment-segment.yml
+    with:
+      segment: "04"
+      minutes: 350
+  complete-24h-window:
+    needs: segment-4
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Complete the remaining 40 minutes
+        run: sleep 2400
