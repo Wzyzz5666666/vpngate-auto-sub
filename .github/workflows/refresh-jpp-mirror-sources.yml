@@ -1,4 +1,5 @@
 name: Refresh JPP subscriptions from mirror-aware source
+# Separate helper workflow; the original scheduled JPP workflow is left intact.
 
 on:
   push:
