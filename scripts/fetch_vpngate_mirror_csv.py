@@ -23,7 +23,7 @@ MIRROR_BASES = [
     "http://23.243.156.176:6992/",   # US mirror, 2026-05-02
     "http://135.26.163.4:47047/",    # US mirror, 2026-02-23
     "http://23.137.255.72:29487/",   # US mirror, 2026-01-22
-    "http://www.vpngate.net/",
+    "https://www.vpngate.net/",
 ]
 
 def valid_csv(raw):
