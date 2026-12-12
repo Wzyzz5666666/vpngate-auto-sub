@@ -11,7 +11,7 @@ permissions:
   actions: write
 concurrency:
   group: us-vpngate-24h-assessment-v2
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   segment-1:
     uses: ./.github/workflows/us-assessment-segment.yml
@@ -36,10 +36,9 @@ jobs:
     with:
       segment: "04"
       minutes: 330
-  complete-24h-window:
+  segment-5:
     needs: segment-4
-    runs-on: ubuntu-latest
-    timeout-minutes: 135
-    steps:
-      - name: Complete the remaining 120 minutes
-        run: sleep 7200
+    uses: ./.github/workflows/us-assessment-segment.yml
+    with:
+      segment: "05"
+      minutes: 120
