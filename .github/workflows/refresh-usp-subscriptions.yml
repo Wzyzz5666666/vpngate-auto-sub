@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/refresh-usp-subscriptions.yml'
       - 'scripts/fetch_vpngate_mirror_csv.py'
+      - 'scripts/build_clash.py'
+      - 'scripts/build_worker_subscriptions.py'
   workflow_dispatch:
   schedule:
     - cron: "37 */3 * * *"
