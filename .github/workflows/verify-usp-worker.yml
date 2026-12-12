@@ -27,22 +27,35 @@ jobs:
           match = re.search(r'const P="([^"]+)";', source)
           if not match:
               raise SystemExit("Could not locate private subscription route in deployed Worker source")
+
+          # Identify this as a legitimate automated health check. Do not impersonate a browser.
+          def open_endpoint(url):
+              request = urllib.request.Request(
+                  url,
+                  headers={
+                      "User-Agent": "usp-subscription-healthcheck/1.0",
+                      "Accept": "text/plain, application/yaml, */*",
+                  },
+              )
+              return urllib.request.urlopen(request, timeout=20)
+
           try:
-              root = urllib.request.urlopen("https://usp.umie.net/", timeout=20)
-              root_body = root.read().decode("utf-8", "replace")
-              print(f"Worker root: HTTP {root.status}, expected health text={root_body == 'usp gateway online'}")
-              if root.status != 200 or root_body != "usp gateway online":
-                  raise SystemExit("Worker root health check failed")
+              with open_endpoint("https://usp.umie.net/") as root:
+                  root_body = root.read().decode("utf-8", "replace")
+                  print(f"Worker root: HTTP {root.status}, expected health text={root_body == 'usp gateway online'}")
+                  if root.status != 200 or root_body != "usp gateway online":
+                      raise SystemExit("Worker root health check failed")
           except urllib.error.HTTPError as error:
               detail = error.read(500).decode("utf-8", "replace")
               print(f"Worker root: HTTP {error.code}, server={error.headers.get('Server')}, cf-ray={error.headers.get('CF-Ray')}, body={detail[:300]!r}")
               raise
+
           prefix = match.group(1)
           checks = [("direct.yaml", "type: openvpn"), ("front.yaml", "type: vless")]
           for filename, marker in checks:
               url = "https://usp.umie.net" + prefix + filename
               try:
-                  with urllib.request.urlopen(url, timeout=20) as response:
+                  with open_endpoint(url) as response:
                       body = response.read().decode("utf-8", "replace")
                       status = response.status
               except urllib.error.HTTPError as error:
@@ -54,4 +67,4 @@ jobs:
               print(f"{filename}: HTTP 200, {len(body)} bytes, expected config marker present")
           PY
 
-# BIC exception applied only to usp.umie.net; verify the endpoint again.
+# BIC exception applied only to usp.umie.net; requests identify the health-check client.
