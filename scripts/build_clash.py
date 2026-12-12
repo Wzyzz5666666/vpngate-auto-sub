@@ -503,6 +503,8 @@ def main():
     ap.add_argument("--min-main", type=int, default=3,
                     help="main pool floor per country; hosting-flagged spares only "
                          "top up to this (default: 3)")
+    ap.add_argument("--allowlist", default=None,
+                    help="JSON file of IPs qualified by the live official HTML table")
     ap.add_argument("--csv", default=None,
                     help="local VPN Gate CSV snapshot to read instead of fetching online")
     ap.add_argument("--ur-proxy", default=None,
@@ -539,12 +541,38 @@ def main():
     out_path = args.out or "vpngate-%s.yaml" % "-".join(c.lower() for c in countries)
 
     raw = fetch_csv_text(args.csv)
+    allowed_ips = None
+    if args.allowlist:
+        with open(args.allowlist, encoding="utf-8") as fh:
+            allowed_ips = set(json.load(fh))
+        if not allowed_ips:
+            print("ERROR: official HTML protocol allowlist is empty; refusing to publish",
+                  file=sys.stderr)
+            return 1
+        print("official HTML all-four-protocol allowlist: %d IPs" % len(allowed_ips),
+              file=sys.stderr)
     all_proxies, all_names, all_report = [], [], []
     per_country = {}
     verdicts_all, degraded_any, elapsed_total = {}, False, 0.0
     for country in countries:
+        country_raw = raw
+        if allowed_ips is not None:
+            # Join the live official HTML table by IP. The CSV supplies the
+            # OpenVPN profile; the HTML row proves all four services exist.
+            lines = [line for line in raw.splitlines() if line and not line.startswith("*")]
+            lines = [line[1:] if line.startswith("#") else line for line in lines]
+            reader = csv.DictReader(io.StringIO("\\n".join(lines)))
+            kept_rows = [r for r in reader if r.get("CountryShort") == country
+                         and r.get("IP") in allowed_ips]
+            buf = io.StringIO()
+            writer = csv.DictWriter(buf, fieldnames=reader.fieldnames)
+            writer.writeheader()
+            writer.writerows(kept_rows)
+            country_raw = buf.getvalue()
+            print("country %s: %d CSV rows also qualified by official HTML" %
+                  (country, len(kept_rows)), file=sys.stderr)
         proxies, names, report, verdicts, degraded, elapsed = build_country_pool(
-            raw, country, args.top_n, args.min_main, args.tcp_only)
+            country_raw, country, args.top_n, args.min_main, args.tcp_only)
         per_country[country] = names
         all_proxies += proxies; all_names += names; all_report += report
         verdicts_all.update(verdicts)
