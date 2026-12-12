@@ -12,9 +12,9 @@ import os
 import sys
 import urllib.request
 
-# Recent mirror endpoints observed in the connected Outlook mailbox.
-# They are sources for the live node table, not VPN exit nodes themselves.
-MIRROR_BASES = [
+# Official VPN Gate main site first; Outlook mirror URLs are fallbacks.
+SOURCES = [
+    "https://www.vpngate.net/",
     "http://133.218.25.217:40788/",   # Japan mirror, 2026-07-29
     "http://60.97.32.246:43741/",    # Japan mirror, 2026-07-28
     "http://222.9.110.204:61743/",   # Japan mirror, 2026-07-28
@@ -23,7 +23,7 @@ MIRROR_BASES = [
     "http://23.243.156.176:6992/",   # US mirror, 2026-05-02
     "http://135.26.163.4:47047/",    # US mirror, 2026-02-23
     "http://23.137.255.72:29487/",   # US mirror, 2026-01-22
- ]
+]
 
 def valid_csv(raw):
     raw = raw.lstrip("\ufeff")
