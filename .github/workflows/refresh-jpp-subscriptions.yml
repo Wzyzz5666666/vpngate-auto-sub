@@ -1,0 +1,79 @@
+name: Refresh JPP subscriptions
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jpp-subscription-refresh
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install YAML parser
+        run: python -m pip install --disable-pip-version-check PyYAML
+
+      - name: Read private Worker UUID from Cloudflare KV
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: "a499e5fd1dbb7db85397589b2517a058"
+          CF_KV_NAMESPACE_ID: "f057a562d98643cc8821d0dc30058658"
+        run: |
+          set -euo pipefail
+          test -n "${CF_API_TOKEN}"
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer ${CF_API_TOKEN}" \
+            "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/storage/kv/namespaces/${CF_KV_NAMESPACE_ID}/values/front_uuid" \
+            -o "${RUNNER_TEMP}/front_uuid"
+          test -s "${RUNNER_TEMP}/front_uuid"
+
+      - name: Build Japan-only TCP node pool
+        run: |
+          set -euo pipefail
+          if ! python scripts/build_clash.py --country JP --tcp-only --top-n 8 --min-main 3 \
+            --out "${RUNNER_TEMP}/jp-direct.yaml" >"${RUNNER_TEMP}/summary.json" 2>"${RUNNER_TEMP}/build.log"; then
+            echo "Node-list build failed; existing subscriptions were not changed."
+            exit 1
+          fi
+          cat "${RUNNER_TEMP}/summary.json"
+
+      - name: Create direct and Worker-fronted YAML
+        run: |
+          set -euo pipefail
+          python scripts/build_worker_subscriptions.py \
+            --input "${RUNNER_TEMP}/jp-direct.yaml" \
+            --output-dir "${RUNNER_TEMP}/subscriptions" \
+            --front-host "jpp.umie.net" \
+            --front-uuid "$(cat "${RUNNER_TEMP}/front_uuid")" \
+            --ws-path "/ws"
+
+      - name: Publish both subscriptions to Cloudflare KV
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: "a499e5fd1dbb7db85397589b2517a058"
+          CF_KV_NAMESPACE_ID: "f057a562d98643cc8821d0dc30058658"
+        run: |
+          set -euo pipefail
+          for file in direct.yaml front.yaml; do
+            curl --fail --silent --show-error -X PUT \
+              -H "Authorization: Bearer ${CF_API_TOKEN}" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary @"${RUNNER_TEMP}/subscriptions/${file}" \
+              "https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/storage/kv/namespaces/${CF_KV_NAMESPACE_ID}/values/${file}"
+          done
+          echo "Both JPP subscription files published."
