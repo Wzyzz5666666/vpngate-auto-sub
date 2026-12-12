@@ -1,0 +1,40 @@
+name: US VPN assessment segment
+on:
+  workflow_call:
+    inputs:
+      segment:
+        required: true
+        type: string
+      minutes:
+        required: true
+        type: number
+jobs:
+  assess:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tunnel test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y openvpn curl
+          sudo modprobe tun || true
+          test -c /dev/net/tun
+      - name: Run real US tunnel and egress probes
+        env:
+          ASSESS_MINUTES: ${{ inputs.minutes }}
+          SAMPLE_INTERVAL_SECONDS: "900"
+          ASSESS_OUTPUT: "${{ runner.temp }}/us-assessment-${{ inputs.segment }}.jsonl"
+        run: |
+          set -euo pipefail
+          python scripts/assess_us_vpngate.py | tee "${{ runner.temp }}/assessment-${{ inputs.segment }}.log"
+      - name: Upload segment results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: us-vpngate-assessment-${{ inputs.segment }}
+          path: |
+            ${{ runner.temp }}/us-assessment-${{ inputs.segment }}.jsonl
+            ${{ runner.temp }}/assessment-${{ inputs.segment }}.log
+          if-no-files-found: warn
+          retention-days: 14
