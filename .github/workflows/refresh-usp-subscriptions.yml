@@ -60,17 +60,25 @@ jobs:
           python scripts/fetch_vpngate_html_qualified_ips.py --country US --out "${RUNNER_TEMP}/us-qualified-ips.json"
 
       - name: Build US-only TCP candidate pool
+        id: build
         run: |
           set -euo pipefail
           if ! python scripts/build_clash.py --csv "${RUNNER_TEMP}/us-vpngate.csv" --allowlist "${RUNNER_TEMP}/us-qualified-ips.json" --country US --tcp-only --top-n 8 --min-main 3 \
             --out "${RUNNER_TEMP}/us-direct.yaml" >"${RUNNER_TEMP}/summary.json" 2>"${RUNNER_TEMP}/build.log"; then
-            echo "US node-list build failed; existing USP subscriptions were not changed."
+            if grep -q "ERROR: no usable nodes for US;" "${RUNNER_TEMP}/build.log"; then
+              echo "::warning::No eligible US nodes in the current source snapshot; keeping the last published USP subscriptions."
+              echo "publish=false" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+            echo "US node-list build failed for an unexpected reason; existing USP subscriptions were not changed."
             cat "${RUNNER_TEMP}/build.log"
             exit 1
           fi
+          echo "publish=true" >> "${GITHUB_OUTPUT}"
           cat "${RUNNER_TEMP}/summary.json"
 
       - name: Create direct and Worker-fronted YAML
+        if: steps.build.outputs.publish == 'true'
         run: |
           set -euo pipefail
           python scripts/build_worker_subscriptions.py \
@@ -81,6 +89,7 @@ jobs:
             --ws-path "/ws"
 
       - name: Publish both subscriptions to USP KV
+        if: steps.build.outputs.publish == 'true'
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CF_ACCOUNT_ID: "a499e5fd1dbb7db85397589b2517a058"
