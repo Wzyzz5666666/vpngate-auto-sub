@@ -18,4 +18,4 @@ jobs:
             --header "Authorization: Bearer ${GH_TOKEN}" \
             --header "Accept: application/vnd.github+json" \
             --header "X-GitHub-Api-Version: 2022-11-28" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/49021060379/cancel"
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/49022054897/cancel"
