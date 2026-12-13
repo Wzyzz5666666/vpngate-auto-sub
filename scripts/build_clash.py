@@ -561,7 +561,7 @@ def main():
             # OpenVPN profile; the HTML row proves all four services exist.
             lines = [line for line in raw.splitlines() if line and not line.startswith("*")]
             lines = [line[1:] if line.startswith("#") else line for line in lines]
-            reader = csv.DictReader(io.StringIO("\\n".join(lines)))
+            reader = csv.DictReader(io.StringIO("\n".join(lines)))
             kept_rows = [r for r in reader if r.get("CountryShort") == country
                          and r.get("IP") in allowed_ips]
             buf = io.StringIO()
